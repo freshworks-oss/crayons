@@ -21,8 +21,14 @@
     4px
   );
   border-start-end-radius: var(--platform-table-toolbar-border-top-radius, 4px);
-  border-end-end-radius: var(--border-radius-xsmall, 4px);
-  border-end-start-radius: var(--border-radius-xsmall, 4px);
+  border-end-end-radius: var(
+    --platform-table-toolbar-border-bottom-radius,
+    4px
+  );
+  border-end-start-radius: var(
+    --platform-table-toolbar-border-bottom-radius,
+    4px
+  );
 
   .action-items {
     margin-inline-start: 12px;

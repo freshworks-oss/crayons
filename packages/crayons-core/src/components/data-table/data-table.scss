@@ -265,7 +265,10 @@ div.fw-data-table-container {
         border-start-end-radius: 4px;
         border-start-start-radius: 0px;
         margin: 0px;
-        box-shadow: var(--shadow-md, none);
+        box-shadow: var(
+          --table-settings-button-box-shadow,
+          var(--shadow-md, none)
+        );
         --fw-icon-color: var(--color-icon-primary, #{$app-icon-color});
 
         &:focus,
