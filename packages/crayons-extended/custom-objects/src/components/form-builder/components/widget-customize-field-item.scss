@@ -13,9 +13,9 @@
   display: flex;
   align-items: center;
 
-  background-color: var(--color-fill-container, $color-milk);
+  background-color: var(--color-fill-surface, #ffffff);
   border: 1px solid var(--color-boundary-border-mild, $color-smoke-100);
-  border-radius: 4px;
+  border-radius: 8px;
 
   .widget-customize-field-item-icon-container {
     width: 24px;
@@ -26,7 +26,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 4px;
+    border-radius: 8px;
   }
 
   .widget-customize-field-item-checkbox {
