@@ -3,16 +3,11 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [4.3.0-dew.24](https://github.com/freshworks/crayons/compare/@freshworks/crayons@4.3.0-dew.23...@freshworks/crayons@4.3.0-dew.24) (2026-12-08)
-
+## [4.3.0-dew.24](https://github.com/freshworks/crayons/compare/@freshworks/crayons@4.3.0-dew.23...@freshworks/crayons@4.3.0-dew.24) (2026-12-08)
 
 ### Bug Fixes
 
-* address VQA points for COUI ([79ad5a4](https://github.com/freshworks/crayons/commit/79ad5a4efba3d28c6f4563755b5fcfd95f625802))
-
-
-
-
+- address VQA points for COUI ([79ad5a4](https://github.com/freshworks/crayons/commit/79ad5a4efba3d28c6f4563755b5fcfd95f625802))
 
 ## [4.3.0-dew.23](https://github.com/freshworks/crayons/compare/@freshworks/crayons@4.3.0-dew.22...@freshworks/crayons@4.3.0-dew.23) (2026-11-26)
 
