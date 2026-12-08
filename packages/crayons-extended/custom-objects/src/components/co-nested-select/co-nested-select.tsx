@@ -17,7 +17,7 @@ import type { CoNestedSelectPropsFn } from './co-nested-select-types';
  * `fw-form-control`). Selection / emit logic matches core `fw-nested-select`.
  *
  * `fwChange` detail: `{ name: string, value: string }` — leaf option id for this field.
- * Emits an empty `value` while the cascade is incomplete (selected node still has children).
+ * Emits the deepest selected level's value, so partial cascades are kept.
  */
 @Component({
   tag: 'fw-co-nested-select',
@@ -137,10 +137,7 @@ export class CoNestedSelect {
     if (!leaf) {
       return '';
     }
-    // Incomplete cascade: parent still has children — do not persist as the field value.
-    if (Array.isArray(leaf.choices) && leaf.choices.length > 0) {
-      return '';
-    }
+    // Partial cascades are valid: the deepest selected level is the value, even if it has children.
     return leaf[this.optionValuePath] ?? '';
   }
 

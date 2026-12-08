@@ -160,7 +160,7 @@ describe('fw-co-nested-select', () => {
     });
   });
 
-  it('should emit empty value for incomplete cascade (parent still has choices)', async () => {
+  it('should emit the deepest selected value for a partial cascade (parent still has choices)', async () => {
     const page = await newE2EPage();
 
     await page.setContent('<fw-co-nested-select></fw-co-nested-select>');
@@ -189,7 +189,7 @@ describe('fw-co-nested-select', () => {
     expect(leafEmits.length).toBeGreaterThanOrEqual(1);
     expect(leafEmits[leafEmits.length - 1].detail).toEqual({
       name: 'category_co',
-      value: '',
+      value: sampleOptions[0].value,
     });
   });
 
