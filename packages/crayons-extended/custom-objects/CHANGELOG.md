@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0-dew.24](https://github.com/freshworks/crayons/compare/@freshworks/crayons-custom-objects@1.4.0-dew.23...@freshworks/crayons-custom-objects@1.4.0-dew.24) (2026-12-08)
+
+
+### Bug Fixes
+
+* address VQA points for COUI ([79ad5a4](https://github.com/freshworks/crayons/commit/79ad5a4efba3d28c6f4563755b5fcfd95f625802))
+* **co-nested-select:** emit deepest selected value for partial cascades ([1385484](https://github.com/freshworks/crayons/commit/1385484e8f6a5884e62d0cc837df68e3c127ff22))
+
+
+
+
+
 ## [1.4.0-dew.21](https://github.com/freshworks/crayons/compare/@freshworks/crayons-custom-objects@1.4.0-dew.20...@freshworks/crayons-custom-objects@1.4.0-dew.21) (2026-11-12)
 
 ### Bug Fixes
