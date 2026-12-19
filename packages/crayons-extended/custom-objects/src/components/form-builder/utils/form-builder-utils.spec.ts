@@ -22,6 +22,7 @@ import {
   buildAllowedFieldTypesConfig,
   buildVisibleFieldIndexMap,
   resolveDroppedIndex,
+  isValidLookupFieldValues,
 } from './form-builder-utils';
 
 describe('getFieldBasedOnLevel', () => {
@@ -702,6 +703,93 @@ describe('buildVisibleFieldIndexMap', () => {
     const fields = [{ type: 'PRIMARY' }, { type: 'TEXT' }];
     const result = buildVisibleFieldIndexMap(fields, isFieldTypeAllowed([]));
     expect(result).toEqual([0]);
+  });
+});
+
+describe('isValidLookupFieldValues', () => {
+  const inventoryTarget = {
+    value: 'd42_inventory',
+    text: 'Inventory',
+    has_sub_categories: true,
+    subCategories: [{ value: 10, text: 'Assets' }],
+  };
+  const numericTargetObjects = [{ value: 3, text: 'Contact' }];
+
+  it('returns false when lookup values are missing or incomplete', () => {
+    expect(isValidLookupFieldValues(null, null)).toBe(false);
+    expect(isValidLookupFieldValues([], { relationship: '', target: 1 })).toBe(
+      false
+    );
+    expect(
+      isValidLookupFieldValues([], { relationship: 'many_to_one', target: '' })
+    ).toBe(false);
+    expect(
+      isValidLookupFieldValues([], {
+        relationship: 'many_to_one',
+        target: null,
+      })
+    ).toBe(false);
+    expect(
+      isValidLookupFieldValues([], {
+        target: 3,
+      })
+    ).toBe(false);
+  });
+
+  it('requires a positive sub-category when the target has inventory sub-categories', () => {
+    const base = {
+      relationship: 'many_to_one',
+      target: 'd42_inventory',
+    };
+    expect(isValidLookupFieldValues([inventoryTarget], base)).toBe(false);
+    expect(
+      isValidLookupFieldValues([inventoryTarget], {
+        ...base,
+        subCategory: 0,
+      })
+    ).toBe(false);
+    expect(
+      isValidLookupFieldValues([inventoryTarget], {
+        ...base,
+        subCategory: '',
+      })
+    ).toBe(false);
+    expect(
+      isValidLookupFieldValues([inventoryTarget], {
+        ...base,
+        subCategory: 10,
+      })
+    ).toBe(true);
+  });
+
+  it('accepts numeric targets and non-empty string native targets without sub-categories', () => {
+    expect(
+      isValidLookupFieldValues(numericTargetObjects, {
+        relationship: 'many_to_one',
+        target: 3,
+      })
+    ).toBe(true);
+    expect(
+      isValidLookupFieldValues([], {
+        relationship: 'many_to_one',
+        target: 'd42_inventory',
+      })
+    ).toBe(true);
+  });
+
+  it('rejects zero or invalid numeric targets when sub-categories are not required', () => {
+    expect(
+      isValidLookupFieldValues(numericTargetObjects, {
+        relationship: 'many_to_one',
+        target: 0,
+      })
+    ).toBe(false);
+    expect(
+      isValidLookupFieldValues(numericTargetObjects, {
+        relationship: 'many_to_one',
+        target: 'not-a-number',
+      })
+    ).toBe(true);
   });
 });
 

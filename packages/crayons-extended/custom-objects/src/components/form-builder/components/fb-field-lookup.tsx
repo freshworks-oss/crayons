@@ -75,6 +75,10 @@ export class FbFieldDropdown {
    */
   @State() selectedTargetValue = '';
   /**
+   * variable to store the selected inventory sub-category
+   */
+  @State() selectedSubCategoryValue = '';
+  /**
    * Triggered on data change for error handling on parent
    */
   @Event() fwChange!: EventEmitter;
@@ -119,7 +123,7 @@ export class FbFieldDropdown {
 
   componentWillLoad(): void {
     if (!this.dataResponse) {
-      this.dataResponse = { relationship: '', target: '' };
+      this.dataResponse = { relationship: '', target: '', subCategory: '' };
     }
     if (!this.i18RelationshipType) {
       this.i18RelationshipType = [];
@@ -149,14 +153,35 @@ export class FbFieldDropdown {
     return false;
   };
 
-  private updateIsNativeObject = (objectId) => {
-    if (this.targetObjects && objectId) {
-      const objSelectedTargetEntity = this.targetObjects.filter(
-        (el) => el.value === objectId
-      )?.[0];
-      this.targetObjectLabel = objSelectedTargetEntity?.text || '';
-      this.isNativeTargetObject = objSelectedTargetEntity?.isNative || false;
+  private getSelectedTargetEntity = (objectId = this.selectedTargetValue) => {
+    if (
+      !this.targetObjects ||
+      objectId === '' ||
+      objectId === null ||
+      objectId === undefined
+    ) {
+      return null;
     }
+    return (
+      this.targetObjects.find((el) => String(el.value) === String(objectId)) ??
+      null
+    );
+  };
+
+  private updateIsNativeObject = (objectId) => {
+    const objSelectedTargetEntity = this.getSelectedTargetEntity(objectId);
+    if (objSelectedTargetEntity) {
+      this.targetObjectLabel = objSelectedTargetEntity.text || '';
+      this.isNativeTargetObject = objSelectedTargetEntity.isNative || false;
+    }
+  };
+
+  private getSubCategoryOptions = () => {
+    return this.getSelectedTargetEntity()?.subCategories ?? [];
+  };
+
+  private showsSubCategorySelect = () => {
+    return !!this.getSelectedTargetEntity()?.has_sub_categories;
   };
 
   private relationshipChangeHandler = (event: CustomEvent) => {
@@ -179,16 +204,34 @@ export class FbFieldDropdown {
     this.updateIsNativeObject(event.detail.value);
     this.dataResponse.target = event.detail.value;
     this.selectedTargetValue = event.detail.value;
+    this.dataResponse.subCategory = '';
+    this.selectedSubCategoryValue = '';
+    this.fwChange.emit({ value: deepCloneObject(this.dataResponse) });
+  };
+
+  private subCategoryChangeHandler = (event: CustomEvent) => {
+    event.stopImmediatePropagation();
+    event.stopPropagation();
+    if (this.disabled) {
+      return;
+    }
+    this.dataResponse.subCategory = event.detail.value;
+    this.selectedSubCategoryValue = event.detail.value;
     this.fwChange.emit({ value: deepCloneObject(this.dataResponse) });
   };
 
   render() {
     const strBaseClassName = 'fb-field-lookup';
     const boolNewField = this.isNewField();
+    const boolShowsSubCategory = this.showsSubCategorySelect();
     const strTargetState =
       this.showErrors && !this.selectedTargetValue ? 'error' : 'normal';
     const strRelationshipState =
       this.showErrors && !this.selectedRelationshipValue ? 'error' : 'normal';
+    const strSubCategoryState =
+      this.showErrors && boolShowsSubCategory && !this.selectedSubCategoryValue
+        ? 'error'
+        : 'normal';
 
     let strDescription = '';
     if (
@@ -263,6 +306,22 @@ export class FbFieldDropdown {
               ></fw-select>
             </div>
           </div>
+          {boolShowsSubCategory && (
+            <div class={`${strBaseClassName}-sub-category-select-container`}>
+              <fw-select
+                required={true}
+                state={strSubCategoryState}
+                class={`${strBaseClassName}-sub-category-select`}
+                placeholder={i18nText('lookupTargetPlaceholder')}
+                label={i18nText('lookupSubCategoryTargetLabel')}
+                errorText={i18nText('errors.emptyLookupSubCategory')}
+                disabled={!boolNewField || this.disabled}
+                value={this.selectedSubCategoryValue}
+                options={this.getSubCategoryOptions()}
+                onFwChange={this.subCategoryChangeHandler}
+              ></fw-select>
+            </div>
+          )}
           {boolShowDescription && (
             <span
               class={`${strBaseClassName}-relationship-description`}

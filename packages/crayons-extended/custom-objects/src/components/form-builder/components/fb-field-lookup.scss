@@ -87,4 +87,18 @@
       flex: 2 1 0;
     }
   }
+
+  .fb-field-lookup-sub-category-select-container {
+    width: 288px;
+    max-width: 100%;
+    box-sizing: border-box;
+
+    .fb-field-lookup-sub-category-select {
+      --fw-popover-max-height: 262px;
+      width: 100%;
+      .fw-button-group__button--last {
+        width: 100%;
+      }
+    }
+  }
 }

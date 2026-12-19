@@ -43,6 +43,7 @@ import {
   hasPermission,
   hasStringDuplicates,
   i18nText,
+  isValidLookupFieldValues,
   removeFirstOccurrence,
   removeIsNewFromField,
   updateChoicesInFields,
@@ -118,7 +119,7 @@ export class FieldEditor {
   /**
    * object to store the lookup target entities
    */
-  @Prop({ mutable: true }) lookupTargetObjects = false;
+  @Prop({ mutable: true }) lookupTargetObjects = null;
   /**
    * Data sources and field options for choice-source dropdown fields
    */
@@ -769,17 +770,14 @@ export class FieldEditor {
    * function to check the dropdown error values
    */
   private validateLookupErrors = (objLookupValues) => {
-    if (
-      objLookupValues &&
-      hasCustomProperty(objLookupValues, 'relationship') &&
-      hasCustomProperty(objLookupValues, 'target') &&
-      objLookupValues.relationship !== '' &&
-      objLookupValues.target > 0
-    ) {
-      return true;
+    const isValid = isValidLookupFieldValues(
+      this.lookupTargetObjects,
+      objLookupValues
+    );
+    if (!isValid) {
+      this.formErrorMessage = '';
     }
-    this.formErrorMessage = '';
-    return false;
+    return isValid;
   };
 
   private validateChoiceSourceErrors = (objChoiceSourceValues) => {
