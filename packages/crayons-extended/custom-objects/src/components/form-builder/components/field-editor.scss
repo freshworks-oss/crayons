@@ -277,11 +277,14 @@
           box-sizing: border-box;
         }
 
-        // Lookup relationship: "Label for agents" input spans full width
-        .fw-field-editor-content-lookup
-          ~ .fw-field-editor-content-required-input {
-          max-width: 100%;
-          width: 100%;
+        &--lookup {
+          gap: 20px;
+
+          .fw-field-editor-content-required-input,
+          .fw-field-editor-internal-name-container {
+            max-width: 100%;
+            width: 560px;
+          }
         }
 
         .fw-field-editor-content-dropdown {

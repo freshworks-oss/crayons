@@ -114,6 +114,8 @@ export class Datepicker {
   @State() timeValue = '';
   @State() dateFormat = '';
   @State() selectedTime: any;
+  @State() startTime = '';
+  @State() endTime = '';
   @State() timepickerDate;
 
   @Element() host: HTMLElement;
@@ -221,7 +223,7 @@ export class Datepicker {
    */
   @Prop() label = '';
   /**
-   * Whether the time-picker should be shown in the date-picker. Supports single date picker only.
+   * Whether the time-picker should be shown in the date-picker. Supports both single date and range mode.
    */
   @Prop() showTimePicker = false;
   /**
@@ -281,6 +283,8 @@ export class Datepicker {
   private isDateWithinMinDate = true;
   private isDateWithinMaxDate = true;
   private clickedDateValue;
+  // Last updated [from, to] when the time picker is shown in range mode.
+  private dateTimeRange: Date[] = [];
 
   private makeDatePickerInert() {
     if (!this.madeInert) {
@@ -354,6 +358,10 @@ export class Datepicker {
    */
   @Method()
   async getValue() {
+    if (this.isDateTimeRange()) {
+      const [from, to] = this.dateTimeRange;
+      return { fromDate: from?.toISOString(), toDate: to?.toISOString() };
+    }
     if (this.mode === 'range') {
       return {
         fromDate:
@@ -480,6 +488,11 @@ export class Datepicker {
    */
   @Listen('fwInput')
   handleInputChanges(e) {
+    if (this.isDateTimeRange()) {
+      // The input is readonly, only the inner time pickers can trigger this.
+      e.stopImmediatePropagation();
+      return;
+    }
     const target = e.composedPath();
     this.handleInputChangeWithDebounce(e, target);
   }
@@ -570,8 +583,15 @@ export class Datepicker {
     const isToYearUpdate = e
       .composedPath()[0]
       .classList.value.includes('to-year-selector');
+    const isTimeUpdate = e.composedPath()[0].tagName === 'FW-TIMEPICKER';
 
-    if (isFromMonthUpdate) {
+    if (isTimeUpdate) {
+      if (e.composedPath()[0].classList.contains('from-time-selector')) {
+        this.startTime = newValue;
+      } else {
+        this.endTime = newValue;
+      }
+    } else if (isFromMonthUpdate) {
       this.month = this.shortMonthNames.indexOf(newValue);
       if (this.month === 11) {
         this.toMonth = 0;
@@ -649,9 +669,6 @@ export class Datepicker {
   }
 
   async componentWillLoad() {
-    if (this.mode === 'range' && this.showTimePicker) {
-      throw Error('Time picker not supported in Date Range');
-    }
     this.langModule = await TranslationController.getDateLangModule(
       this.locale
     );
@@ -717,7 +734,9 @@ export class Datepicker {
         this.year = getYear(today);
         this.month = getMonth(today);
       } else {
-        const fromDate = new Date(this.handleUserTimeZoneOffset(this.fromDate));
+        const fromDate = this.showTimePicker
+          ? parseISO(this.fromDate)
+          : new Date(this.handleUserTimeZoneOffset(this.fromDate));
         this.year = this.fromDate ? getYear(fromDate) : getYear(today);
         this.month = this.fromDate ? getMonth(fromDate) : getMonth(today);
       }
@@ -770,6 +789,12 @@ export class Datepicker {
           }`;
 
     this.supportedYears = this.getSupportedYears();
+    if (this.isDateTimeRange()) {
+      const from = parseISO(this.fromDate);
+      const to = parseISO(this.toDate);
+      if (isValid(from) && isValid(to)) this.setDateTimeRange(from, to);
+      return;
+    }
     this.startDate =
       this.fromDate !== undefined
         ? parseISO(this.fromDate).valueOf()
@@ -1045,7 +1070,10 @@ export class Datepicker {
       this.monthDetails = this.getMonthDetails(this.year, this.month);
       this.timepickerDate = this.selectedTime = undefined;
       this.timeValue = '';
+      this.startTime = this.endTime = '';
+      this.dateTimeRange = [];
     } else {
+      if (this.isDateTimeRange()) return;
       if (this.mode !== 'range') {
         // if the value is of the ISO UTC time format, timezone offset need not be calculated
         // when datepicker is used in form component, the value will be passed to form in UTC ISO format, hence skipping.
@@ -1103,6 +1131,29 @@ export class Datepicker {
         }
       }
     }
+  }
+
+  isDateTimeRange(): boolean {
+    return this.mode === 'range' && this.showTimePicker;
+  }
+
+  setDateTimeRange(from: Date, to: Date) {
+    this.dateTimeRange = [from, to];
+    this.value = this.dateTimeRange
+      .map((date) =>
+        format(date, this.displayFormat, { locale: this.langModule })
+      )
+      .join(' to ');
+    this.selectDateTimeRange();
+  }
+
+  selectDateTimeRange() {
+    const [from, to] = this.dateTimeRange;
+    // The calendar cells are compared against the start of the day.
+    this.startDate = from && startOfDay(from).valueOf();
+    this.endDate = to && startOfDay(to).valueOf();
+    this.startTime = from ? format(from, 'HH:mm') : '';
+    this.endTime = to ? format(to, 'HH:mm') : '';
   }
 
   setTimepickerDate = (): string => {
@@ -1388,7 +1439,8 @@ export class Datepicker {
       ) {
         // Range Container
         this.onDateClick(e, day);
-        if (this.startDate && this.endDate) {
+        // With the time picker, the range is submitted through the footer once the times are selected.
+        if (this.startDate && this.endDate && !this.showTimePicker) {
           this.startDateFormatted = format(
             new Date(this.startDate),
             this.displayFormat,
@@ -1458,6 +1510,18 @@ export class Datepicker {
       this.value = this.formatDateTime();
       this.showTimePicker && this.setTimepickerDate();
       this.emitEvent(e, this.formatDate(this.value));
+    } else if (this.isDateTimeRange()) {
+      const from = parse(this.startTime, 'HH:mm', new Date(this.startDate), {
+        locale: this.langModule,
+      });
+      const to = parse(this.endTime, 'HH:mm', new Date(this.endDate), {
+        locale: this.langModule,
+      });
+      this.setDateTimeRange(from, to);
+      this.emitEvent(e, {
+        fromDate: from.toISOString(),
+        toDate: to.toISOString(),
+      });
     } else if (this.showDateRangePicker()) {
       this.startDateFormatted = format(this.startDate, this.displayFormat, {
         locale: this.langModule,
@@ -1495,6 +1559,11 @@ export class Datepicker {
       }
     } else if (this.showDateRangePicker()) {
       this.handleRangeSelection(timestamp);
+      if (this.showTimePicker) {
+        // Default time to 12:00 AM (00:00), as in the single date picker
+        this.startTime ||= '00:00';
+        this.endTime ||= '00:00';
+      }
       if (!this.showFooter) {
         if (this.startDate && this.endDate) {
           this.updateValueAndEmitEvent(e);
@@ -1529,7 +1598,9 @@ export class Datepicker {
   // handle cancel and popover close
   handlePopoverClose = (e: any) => {
     if (['FW-SELECT', 'FW-TIMEPICKER'].includes(e.target?.tagName)) return;
-    if (this.mode === 'range') {
+    if (this.isDateTimeRange()) {
+      this.selectDateTimeRange();
+    } else if (this.mode === 'range') {
       // handle resetting of startDate and endDate on clicking cancel
       if (this.value && !this.isDateInvalid) {
         let [fromDateStr, toDateStr] =
@@ -1803,31 +1874,54 @@ export class Datepicker {
     );
   }
 
-  renderTimePicker(): JSX.Element {
+  renderTimePicker(
+    date = this.timepickerDate,
+    time = this.timeValue,
+    className = ''
+  ): JSX.Element {
     return (
       <div class='time-container'>
         <div>
           <span>{TranslationController.t('datepicker.date')}</span>
           <fw-input
             placeholder={this.dateFormat}
-            value={this.timepickerDate}
+            value={date}
             readonly
           ></fw-input>
         </div>
         <div>
           <span>{TranslationController.t('datepicker.time')}</span>
           <fw-timepicker
-            class='mdc-time'
+            class={`mdc-time ${className}`}
             sameWidth={false}
             locale={this.locale}
             caret={false}
             optionsPlacement='bottom-end'
             format={this.timeFormat}
-            value={this.timeValue}
+            value={time}
             allowDeselect={false}
             {...this.timeProps}
           ></fw-timepicker>
         </div>
+      </div>
+    );
+  }
+
+  renderRangeTimePicker(): JSX.Element {
+    const formatDate = (date) =>
+      date ? format(date, this.dateFormat, { locale: this.langModule }) : '';
+    return (
+      <div class='range-time-container'>
+        {this.renderTimePicker(
+          formatDate(this.startDate),
+          this.startTime,
+          'from-time-selector'
+        )}
+        {this.renderTimePicker(
+          formatDate(this.endDate),
+          this.endTime,
+          'to-time-selector'
+        )}
       </div>
     );
   }
@@ -1891,6 +1985,8 @@ export class Datepicker {
               style={{
                 width: this.fullWidth
                   ? '100%'
+                  : this.isDateTimeRange()
+                  ? '370px'
                   : this.mode === 'range'
                   ? '235px'
                   : '200px',
@@ -1976,6 +2072,7 @@ export class Datepicker {
               slot='popover-content'
               ref={(el) => (this.popoverContentElement = el)}
             >
+              {this.showTimePicker && this.renderRangeTimePicker()}
               <div class='mdp-range-container'>
                 {/* Head section */}
                 <div class='mdpc-head'>

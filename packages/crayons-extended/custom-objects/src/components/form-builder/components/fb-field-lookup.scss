@@ -15,7 +15,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
 
   .fb-field-lookup-header-label {
     width: 100%;
@@ -29,7 +29,6 @@
 
   .fb-field-lookup-relationship-description {
     width: 100%;
-    margin-block-start: 4px;
     font-size: $font-size-12;
     color: var(--color-text-primary, $app-primary-black);
     display: block;
@@ -46,17 +45,18 @@
     width: 100%;
     height: auto;
     box-sizing: border-box;
-    display: flex;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 24px;
 
     .fb-field-lookup-input {
-      width: 25%;
+      width: 100%;
     }
 
     .fb-field-lookup-relationship-select-container {
       height: auto;
       box-sizing: border-box;
-      width: 35%;
+      width: 100%;
 
       .fb-field-lookup-relationship-select {
         width: 100%;
@@ -66,12 +66,14 @@
       }
     }
 
-    .fb-field-lookup-target-select-container {
+    .fb-field-lookup-target-select-container,
+    .fb-field-lookup-sub-category-select-container {
       height: auto;
       box-sizing: border-box;
-      width: 40%;
+      width: 100%;
 
-      .fb-field-lookup-target-select {
+      .fb-field-lookup-target-select,
+      .fb-field-lookup-sub-category-select {
         --fw-popover-max-height: 262px;
         width: 100%;
         .fw-button-group__button--last {
@@ -85,20 +87,6 @@
       padding-block-start: 24px;
       min-width: 33%;
       flex: 2 1 0;
-    }
-  }
-
-  .fb-field-lookup-sub-category-select-container {
-    width: 288px;
-    max-width: 100%;
-    box-sizing: border-box;
-
-    .fb-field-lookup-sub-category-select {
-      --fw-popover-max-height: 262px;
-      width: 100%;
-      .fw-button-group__button--last {
-        width: 100%;
-      }
     }
   }
 }

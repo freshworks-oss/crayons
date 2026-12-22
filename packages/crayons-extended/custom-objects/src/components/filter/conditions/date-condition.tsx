@@ -40,6 +40,7 @@ export class DateCondition {
   @Listen('fwChange')
   onSelectionChange(e) {
     this.value = e.detail.value;
+    this.controlProps['showTimePicker'] && this.requiredValidation();
   }
 
   @Method()
@@ -77,6 +78,9 @@ export class DateCondition {
             true,
             TranslationController.t('filters.validation.required')
           );
+      this.controlProps['showTimePicker'] &&
+        !this.error &&
+        this.minMaxValidation();
     } else {
       this.valueExists(this.value)
         ? this.setError(false)
@@ -84,6 +88,18 @@ export class DateCondition {
             true,
             TranslationController.t('filters.validation.required')
           );
+    }
+  }
+
+  minMaxValidation() {
+    const { fromDate, toDate } = this.value;
+    if (new Date(fromDate) >= new Date(toDate)) {
+      this.setError(
+        true,
+        TranslationController.t('filters.validation.minMax', {
+          fromValue: this.datepicker.value.split(' to ')[0],
+        })
+      );
     }
   }
 

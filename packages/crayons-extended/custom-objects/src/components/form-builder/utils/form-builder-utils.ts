@@ -29,53 +29,59 @@ export function hasCustomProperty(objSource, strProperty): boolean {
   return false;
 }
 
-/**
- * Validates lookup/relationship field values from fw-fb-field-lookup dataResponse.
- */
+type LookupValue = string | number;
+
+export type LookupTarget = {
+  value: LookupValue;
+  text?: string;
+  isNative?: boolean;
+  has_sub_categories?: boolean;
+  subCategories?: LookupTarget[];
+};
+
+export type LookupFieldValues = {
+  relationship?: string;
+  target?: LookupValue;
+  subCategory?: LookupValue;
+};
+
+// function to find a lookup target by its value, ids can be either numbers or strings
+export function findLookupTarget(
+  targets: LookupTarget[] | null,
+  value: LookupValue
+): LookupTarget | null {
+  return targets?.find((el) => String(el.value) === String(value)) ?? null;
+}
+
+// function to get the selected target and sub-category from the saved related entity id.
+// A nested target is saved with its sub-category id, so find the parent it belongs to
+export function resolveSavedLookupTarget(
+  targets: LookupTarget[] | null,
+  savedId: LookupValue
+): { target: LookupValue; subCategory: LookupValue } {
+  for (const parent of targets ?? []) {
+    const subCategory = findLookupTarget(parent.subCategories, savedId);
+    if (subCategory) {
+      return { target: parent.value, subCategory: subCategory.value };
+    }
+  }
+  return { target: savedId, subCategory: '' };
+}
+
+// function to validate the dataResponse of fw-fb-field-lookup
 export function isValidLookupFieldValues(
-  lookupTargetObjects: Array<{
-    value?: unknown;
-    has_sub_categories?: boolean;
-  }> | null,
-  objLookupValues: Record<string, unknown> | null
+  targets: LookupTarget[] | null,
+  values: LookupFieldValues | null
 ): boolean {
-  if (
-    !objLookupValues ||
-    !hasCustomProperty(objLookupValues, 'relationship') ||
-    !hasCustomProperty(objLookupValues, 'target') ||
-    objLookupValues.relationship === ''
-  ) {
+  const { relationship, target, subCategory }: LookupFieldValues = values ?? {};
+
+  if (!relationship) {
     return false;
   }
-
-  const target = objLookupValues.target;
-  if (target === '' || target === null || target === undefined) {
-    return false;
+  if (findLookupTarget(targets, target)?.has_sub_categories) {
+    return Number(subCategory) > 0;
   }
-
-  const selectedTarget = (lookupTargetObjects ?? []).find(
-    (option) => String(option.value) === String(target)
-  );
-
-  if (selectedTarget?.has_sub_categories) {
-    const subCategory = objLookupValues.subCategory;
-    const isValidSubCategory =
-      subCategory !== '' &&
-      subCategory !== null &&
-      subCategory !== undefined &&
-      Number(subCategory) > 0;
-    return isValidSubCategory;
-  }
-
-  const numericTarget = Number(target);
-  if (!Number.isNaN(numericTarget) && numericTarget > 0) {
-    return true;
-  }
-  if (typeof target === 'string' && target !== '') {
-    return true;
-  }
-
-  return false;
+  return typeof target === 'string' ? target !== '' : Number(target) > 0;
 }
 
 // function to check if the passed custom object is new

@@ -11,9 +11,11 @@ import {
 } from '@stencil/core';
 import {
   deepCloneObject,
+  findLookupTarget,
   hasCustomProperty,
   i18nText,
   isUniqueField,
+  resolveSavedLookupTarget,
 } from '../utils/form-builder-utils';
 import presetSchema from '../assets/form-builder-preset.json';
 
@@ -25,8 +27,6 @@ import presetSchema from '../assets/form-builder-preset.json';
 export class FbFieldDropdown {
   @Element() host!: HTMLElement;
   private i18RelationshipType;
-  private targetObjectLabel = '';
-  private isNativeTargetObject = false;
 
   /**
    * The db type used to determine the json to be used for CUSTOM_OBJECTS or CONVERSATION_PROPERTIES
@@ -73,11 +73,11 @@ export class FbFieldDropdown {
   /**
    * variable to store the selected target object
    */
-  @State() selectedTargetValue = '';
+  @State() selectedTargetValue: string | number = '';
   /**
    * variable to store the selected inventory sub-category
    */
-  @State() selectedSubCategoryValue = '';
+  @State() selectedSubCategoryValue: string | number = '';
   /**
    * Triggered on data change for error handling on parent
    */
@@ -96,9 +96,11 @@ export class FbFieldDropdown {
         ? this.formValues.related_entity_id
         : '';
 
-      this.updateIsNativeObject(relTargetId);
-      this.dataResponse.target = relTargetId;
-      this.selectedTargetValue = relTargetId;
+      const { target, subCategory } = resolveSavedLookupTarget(
+        this.targetObjects,
+        relTargetId
+      );
+      this.setSelectedTarget(target, subCategory);
 
       const boolOneToOne = isUniqueField(this.formValues);
       const intLength = arrRelationshipTypes.length;
@@ -118,6 +120,14 @@ export class FbFieldDropdown {
       relationshipValue = arrRelationshipTypes[0]?.value;
       this.dataResponse.relationship = relationshipValue;
       this.selectedRelationshipValue = relationshipValue;
+    }
+  }
+
+  // targetObjects can load after the field is already expanded
+  @Watch('targetObjects')
+  watchTargetObjectsChangeHandler(): void {
+    if (!this.isNewField()) {
+      this.watchValuesChangeHandler();
     }
   }
 
@@ -153,35 +163,14 @@ export class FbFieldDropdown {
     return false;
   };
 
-  private getSelectedTargetEntity = (objectId = this.selectedTargetValue) => {
-    if (
-      !this.targetObjects ||
-      objectId === '' ||
-      objectId === null ||
-      objectId === undefined
-    ) {
-      return null;
-    }
-    return (
-      this.targetObjects.find((el) => String(el.value) === String(objectId)) ??
-      null
-    );
-  };
-
-  private updateIsNativeObject = (objectId) => {
-    const objSelectedTargetEntity = this.getSelectedTargetEntity(objectId);
-    if (objSelectedTargetEntity) {
-      this.targetObjectLabel = objSelectedTargetEntity.text || '';
-      this.isNativeTargetObject = objSelectedTargetEntity.isNative || false;
-    }
-  };
-
-  private getSubCategoryOptions = () => {
-    return this.getSelectedTargetEntity()?.subCategories ?? [];
-  };
-
-  private showsSubCategorySelect = () => {
-    return !!this.getSelectedTargetEntity()?.has_sub_categories;
+  private setSelectedTarget = (
+    target: string | number,
+    subCategory: string | number = ''
+  ) => {
+    this.dataResponse.target = target;
+    this.dataResponse.subCategory = subCategory;
+    this.selectedTargetValue = target;
+    this.selectedSubCategoryValue = subCategory;
   };
 
   private relationshipChangeHandler = (event: CustomEvent) => {
@@ -198,14 +187,11 @@ export class FbFieldDropdown {
   private targetObjectChangeHandler = (event: CustomEvent) => {
     event.stopImmediatePropagation();
     event.stopPropagation();
-    if (this.disabled) {
+    // fw-select also emits when its value is set in code; a saved field's target can't be changed by the user
+    if (this.disabled || !this.isNewField()) {
       return;
     }
-    this.updateIsNativeObject(event.detail.value);
-    this.dataResponse.target = event.detail.value;
-    this.selectedTargetValue = event.detail.value;
-    this.dataResponse.subCategory = '';
-    this.selectedSubCategoryValue = '';
+    this.setSelectedTarget(event.detail.value);
     this.fwChange.emit({ value: deepCloneObject(this.dataResponse) });
   };
 
@@ -223,35 +209,31 @@ export class FbFieldDropdown {
   render() {
     const strBaseClassName = 'fb-field-lookup';
     const boolNewField = this.isNewField();
-    const boolShowsSubCategory = this.showsSubCategorySelect();
+    const objSelectedTarget = findLookupTarget(
+      this.targetObjects,
+      this.selectedTargetValue
+    );
     const strTargetState =
       this.showErrors && !this.selectedTargetValue ? 'error' : 'normal';
     const strRelationshipState =
       this.showErrors && !this.selectedRelationshipValue ? 'error' : 'normal';
     const strSubCategoryState =
-      this.showErrors && boolShowsSubCategory && !this.selectedSubCategoryValue
-        ? 'error'
-        : 'normal';
+      this.showErrors && !this.selectedSubCategoryValue ? 'error' : 'normal';
 
     let strDescription = '';
-    if (
-      this.selectedRelationshipValue &&
-      this.selectedRelationshipValue !== '' &&
-      this.targetObjectLabel &&
-      this.targetObjectLabel !== ''
-    ) {
+    if (this.selectedRelationshipValue && objSelectedTarget?.text) {
       const objRelationshipDesc =
         presetSchema.relationshipDescriptionKeys[
           this.selectedRelationshipValue
         ];
       if (objRelationshipDesc) {
-        const strDescKey = this.isNativeTargetObject
+        const strDescKey = objSelectedTarget.isNative
           ? objRelationshipDesc.native
           : objRelationshipDesc.co;
 
         strDescription = i18nText(strDescKey, {
           source: this.sourceObjectName,
-          target: this.targetObjectLabel,
+          target: objSelectedTarget.text,
         });
       }
     }
@@ -287,9 +269,7 @@ export class FbFieldDropdown {
                   onFwChange={this.relationshipChangeHandler}
                 ></fw-select>
               </div>
-            ) : (
-              <div></div>
-            )}
+            ) : null}
             <div class={`${strBaseClassName}-target-select-container`}>
               <fw-select
                 {...this.targetSelectProps}
@@ -305,23 +285,23 @@ export class FbFieldDropdown {
                 onFwChange={this.targetObjectChangeHandler}
               ></fw-select>
             </div>
+            {objSelectedTarget?.has_sub_categories && (
+              <div class={`${strBaseClassName}-sub-category-select-container`}>
+                <fw-select
+                  required={true}
+                  state={strSubCategoryState}
+                  class={`${strBaseClassName}-sub-category-select`}
+                  placeholder={i18nText('lookupTargetPlaceholder')}
+                  label={i18nText('lookupSubCategoryTargetLabel')}
+                  errorText={i18nText('errors.emptyLookupSubCategory')}
+                  disabled={!boolNewField || this.disabled}
+                  value={this.selectedSubCategoryValue}
+                  options={objSelectedTarget.subCategories ?? []}
+                  onFwChange={this.subCategoryChangeHandler}
+                ></fw-select>
+              </div>
+            )}
           </div>
-          {boolShowsSubCategory && (
-            <div class={`${strBaseClassName}-sub-category-select-container`}>
-              <fw-select
-                required={true}
-                state={strSubCategoryState}
-                class={`${strBaseClassName}-sub-category-select`}
-                placeholder={i18nText('lookupTargetPlaceholder')}
-                label={i18nText('lookupSubCategoryTargetLabel')}
-                errorText={i18nText('errors.emptyLookupSubCategory')}
-                disabled={!boolNewField || this.disabled}
-                value={this.selectedSubCategoryValue}
-                options={this.getSubCategoryOptions()}
-                onFwChange={this.subCategoryChangeHandler}
-              ></fw-select>
-            </div>
-          )}
           {boolShowDescription && (
             <span
               class={`${strBaseClassName}-relationship-description`}

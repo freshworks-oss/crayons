@@ -404,6 +404,14 @@
   }
 }
 
+.range-time-container {
+  display: flex;
+
+  .time-container {
+    width: 50%;
+  }
+}
+
 .datepicker {
   height: 100%;
 }

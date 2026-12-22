@@ -2155,9 +2155,26 @@ export class FieldEditor {
         ? this.renderDropdown(boolDisableDropdowns)
         : null;
 
+    const elementLabel = [
+      this.renderLabel(objMaxLimits, boolEditAllowed, this.fieldBuilderOptions),
+      boolSupportInternalName &&
+        this.renderInternalName(
+          objProductConfig,
+          objMaxLimits,
+          boolEditAllowed,
+          this.fieldBuilderOptions
+        ),
+    ];
+
     return (
       <div class={`${strBaseClassName}-content`}>
-        <div class={`${strBaseClassName}-content-required`}>
+        <div
+          class={{
+            [`${strBaseClassName}-content-required`]: true,
+            [`${strBaseClassName}-content-required--lookup`]: isLookupType,
+          }}
+        >
+          {isLookupType && elementLabel}
           <div class={`${strBaseClassName}-content-checkboxes`}>
             <label
               class={`${strBaseClassName}-content-checkboxes-header-label`}
@@ -2171,18 +2188,7 @@ export class FieldEditor {
               {elementRelationship}
             </div>
           )}
-          {this.renderLabel(
-            objMaxLimits,
-            boolEditAllowed,
-            this.fieldBuilderOptions
-          )}
-          {boolSupportInternalName &&
-            this.renderInternalName(
-              objProductConfig,
-              objMaxLimits,
-              boolEditAllowed,
-              this.fieldBuilderOptions
-            )}
+          {!isLookupType && elementLabel}
           {elementStatusToggle}
           {isDropdownType && (
             <div class={`${strBaseClassName}-content-dropdown`}>

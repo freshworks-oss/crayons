@@ -22,7 +22,9 @@ import {
   buildAllowedFieldTypesConfig,
   buildVisibleFieldIndexMap,
   resolveDroppedIndex,
+  findLookupTarget,
   isValidLookupFieldValues,
+  resolveSavedLookupTarget,
 } from './form-builder-utils';
 
 describe('getFieldBasedOnLevel', () => {
@@ -703,6 +705,50 @@ describe('buildVisibleFieldIndexMap', () => {
     const fields = [{ type: 'PRIMARY' }, { type: 'TEXT' }];
     const result = buildVisibleFieldIndexMap(fields, isFieldTypeAllowed([]));
     expect(result).toEqual([0]);
+  });
+});
+
+describe('findLookupTarget', () => {
+  const targets = [{ value: 3, text: 'Contact' }];
+
+  it('matches ids regardless of whether they are numbers or strings', () => {
+    expect(findLookupTarget(targets, 3)).toBe(targets[0]);
+    expect(findLookupTarget(targets, '3')).toBe(targets[0]);
+  });
+
+  it('returns null when there is no match or no targets', () => {
+    expect(findLookupTarget(targets, '')).toBeNull();
+    expect(findLookupTarget(null, 3)).toBeNull();
+  });
+});
+
+describe('resolveSavedLookupTarget', () => {
+  const targets = [
+    { value: 3, text: 'Contact' },
+    {
+      value: 'd42_inventory',
+      text: 'Inventory',
+      has_sub_categories: true,
+      subCategories: [{ value: 10, text: 'Assets' }],
+    },
+  ];
+
+  it('returns the parent target when the saved id is a sub-category', () => {
+    expect(resolveSavedLookupTarget(targets, '10')).toEqual({
+      target: 'd42_inventory',
+      subCategory: 10,
+    });
+  });
+
+  it('returns the saved id as the target when it is not a sub-category', () => {
+    expect(resolveSavedLookupTarget(targets, 3)).toEqual({
+      target: 3,
+      subCategory: '',
+    });
+    expect(resolveSavedLookupTarget(null, 10)).toEqual({
+      target: 10,
+      subCategory: '',
+    });
   });
 });
 

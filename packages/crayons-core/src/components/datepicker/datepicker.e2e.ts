@@ -851,6 +851,130 @@ describe('fw-datepicker', () => {
     expect(alertElement).toBeFalsy();
   });
 
+  describe('range mode with time picker', () => {
+    const attributes =
+      'mode="range" show-time-picker display-format="dd MMM yyyy" time-format="hh:mm a" max-year="2080"';
+    const range =
+      'from-date="2026-12-17T09:00:00" to-date="2026-12-31T18:30:00"';
+
+    const open = async (attrs) => {
+      const page = await newE2EPage();
+      await page.setContent(`<fw-datepicker ${attrs}></fw-datepicker>`);
+      const input = await page.find('fw-datepicker >>> fw-input');
+      await input.click();
+      await page.waitForChanges();
+      return page;
+    };
+
+    const clickDay = async (page, day, calendar = 0) => {
+      await page.evaluate(
+        (day, calendar) => {
+          const root = document.querySelector('fw-datepicker').shadowRoot;
+          const cells = root
+            .querySelectorAll('.cc-body')
+            [calendar].querySelectorAll(
+              '.c-day-container:not(.disabled) .cdc-day span'
+            );
+          (
+            Array.from(cells).find(
+              (el: any) => el.innerText.trim() === String(day)
+            ) as any
+          ).click();
+        },
+        day,
+        calendar
+      );
+      await page.waitForChanges();
+    };
+
+    const setTime = async (page, side, time) => {
+      const timepicker = await page.find(
+        `fw-datepicker >>> .${side}-time-selector`
+      );
+      timepicker.triggerEvent('fwChange', { detail: { value: time } });
+      await page.waitForChanges();
+    };
+
+    const clickButton = async (page, className) => {
+      const button = await page.find(
+        `fw-datepicker >>> fw-button.${className}`
+      );
+      await button.click();
+      await page.waitForChanges();
+    };
+
+    const getState = (page) =>
+      page.evaluate(() => {
+        const picker: any = document.querySelector('fw-datepicker');
+        const all = (selector, key) =>
+          Array.from(picker.shadowRoot.querySelectorAll(selector)).map(
+            (el: any) => el[key]
+          );
+        return {
+          value: picker.value,
+          state: picker.state,
+          dates: all('.time-container fw-input', 'value'),
+          times: all('.time-container fw-timepicker', 'value'),
+        };
+      });
+
+    it('should show both calendars with the preselected dates and times', async () => {
+      const page = await open(`${attributes} ${range}`);
+      expect(await getState(page)).toEqual({
+        value: '17 Dec 2026 09:00 AM to 31 Dec 2026 06:30 PM',
+        state: 'normal',
+        dates: ['17 Dec 2026', '31 Dec 2026'],
+        times: ['09:00', '18:30'],
+      });
+      const calendars = await page.findAll('fw-datepicker >>> .cc-body');
+      expect(calendars.length).toBe(2);
+      const selected = await page.findAll(
+        'fw-datepicker >>> .c-day-container.highlight-blue:not(.disabled)'
+      );
+      expect(selected.map((el) => el.innerText.trim())).toEqual(['17', '31']);
+    });
+
+    it('should emit the range with the selected times on update', async () => {
+      const page = await open(`${attributes} ${range}`);
+      const fwChange = await page.spyOnEvent('fwChange');
+      await clickDay(page, 10);
+      await clickDay(page, 5, 1);
+      await setTime(page, 'from', '10:30');
+      await setTime(page, 'to', '23:00');
+      await clickButton(page, 'update-range-value');
+
+      expect(fwChange).toHaveReceivedEventTimes(1);
+      const { fromDate, toDate } = fwChange.lastEvent.detail.value;
+      expect(new Date(fromDate)).toEqual(new Date('2026-12-10T10:30:00'));
+      expect(new Date(toDate)).toEqual(new Date('2027-01-05T23:00:00'));
+      expect((await getState(page)).value).toBe(
+        '10 Dec 2026 10:30 AM to 05 Jan 2027 11:00 PM'
+      );
+      const picker: any = await page.find('fw-datepicker');
+      expect(await picker.callMethod('getValue')).toEqual({ fromDate, toDate });
+    });
+
+    it('should discard the changes on cancel', async () => {
+      const page = await open(`${attributes} ${range}`);
+      const fwChange = await page.spyOnEvent('fwChange');
+      await clickDay(page, 10);
+      await clickDay(page, 12);
+      await setTime(page, 'from', '10:30');
+      await clickButton(page, 'close-date-picker');
+      expect(fwChange).not.toHaveReceivedEvent();
+
+      const input = await page.find('fw-datepicker >>> fw-input');
+      await input.click();
+      await page.waitForChanges();
+      expect(await getState(page)).toEqual({
+        value: '17 Dec 2026 09:00 AM to 31 Dec 2026 06:30 PM',
+        state: 'normal',
+        dates: ['17 Dec 2026', '31 Dec 2026'],
+        times: ['09:00', '18:30'],
+      });
+    });
+  });
+
   describe('Swedish locale with dd MMM yyyy display format', () => {
     const swedishDatepicker = (
       attrs = 'locale="sv" display-format="dd MMM yyyy"'
@@ -866,7 +990,9 @@ describe('fw-datepicker', () => {
     it('should format ISO value as Swedish display format on load', async () => {
       const page = await newE2EPage();
       await page.setContent(
-        swedishDatepicker('locale="sv" display-format="dd MMM yyyy" value="2026-07-28"')
+        swedishDatepicker(
+          'locale="sv" display-format="dd MMM yyyy" value="2026-07-28"'
+        )
       );
       await page.waitForChanges();
       const dp = await page.find('fw-datepicker');
@@ -912,7 +1038,9 @@ describe('fw-datepicker', () => {
 
     it('should validate non-Swedish display format for default locale', async () => {
       const page = await newE2EPage();
-      await page.setContent('<fw-datepicker value="2022-07-31"></fw-datepicker>');
+      await page.setContent(
+        '<fw-datepicker value="2022-07-31"></fw-datepicker>'
+      );
       await page.waitForChanges();
       const dp = await page.find('fw-datepicker');
       await dp.setProperty('value', 'not-a-date');

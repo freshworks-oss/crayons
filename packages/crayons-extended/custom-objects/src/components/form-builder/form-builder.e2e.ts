@@ -2601,6 +2601,12 @@ describe('fw-form-builder', () => {
         );
         const sourceValue = await sourceInput.getProperty('value');
         expect(sourceValue).toBe(formValues.CUSTOM_OBJECTS.name);
+        const firstElement = await fieldEditor.find(
+          '.fw-field-editor-content-required--lookup > :first-child'
+        );
+        expect(firstElement).toHaveClass(
+          'fw-field-editor-content-required-input'
+        );
         const relationshipType = await fieldEditor.find(
           'fw-fb-field-lookup >>> .fb-field-lookup-relationship-select'
         );

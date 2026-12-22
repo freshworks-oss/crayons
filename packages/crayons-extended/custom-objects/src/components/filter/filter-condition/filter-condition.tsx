@@ -74,7 +74,11 @@ export class FilterCondition {
       this.value = undefined;
       this.conditionElement?.refresh?.();
     } else if (tagName === 'FW-DATEPICKER') {
-      if (this.conditionSchema[this.selectedCondition].type === 'DATE_RANGE') {
+      if (
+        ['DATE_RANGE', 'DATE_TIME_RANGE'].includes(
+          this.conditionSchema[this.selectedCondition].type
+        )
+      ) {
         const { fromDate: from, toDate: to } = e.detail.value;
         this.valueState = { from, to };
       } else {
@@ -191,9 +195,11 @@ export class FilterCondition {
           ></fw-date-condition>
         );
       case 'DATE_RANGE':
+      case 'DATE_TIME_RANGE':
         props = {
           ...dateProps,
           mode: 'range',
+          showTimePicker: condition.type === 'DATE_TIME_RANGE',
         };
         if (this.value) {
           const { from: fromDate, to: toDate } = this.value;

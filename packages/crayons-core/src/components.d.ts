@@ -455,7 +455,7 @@ export namespace Components {
          */
         "showFooter": boolean;
         /**
-          * Whether the time-picker should be shown in the date-picker. Supports single date picker only.
+          * Whether the time-picker should be shown in the date-picker. Supports both single date and range mode.
          */
         "showTimePicker": boolean;
         /**
@@ -3594,7 +3594,7 @@ declare namespace LocalJSX {
          */
         "showFooter"?: boolean;
         /**
-          * Whether the time-picker should be shown in the date-picker. Supports single date picker only.
+          * Whether the time-picker should be shown in the date-picker. Supports both single date and range mode.
          */
         "showTimePicker"?: boolean;
         /**

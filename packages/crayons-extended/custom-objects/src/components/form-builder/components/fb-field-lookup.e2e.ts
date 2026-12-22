@@ -1,273 +1,204 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
+
+const TARGET_SELECT = '.fb-field-lookup-target-select';
+const SUB_CATEGORY_SELECT = '.fb-field-lookup-sub-category-select';
+const DESCRIPTION = '.fb-field-lookup-relationship-description';
+
+const targetObjects = [
+  { value: 1, text: 'Ticket', isNative: true },
+  { value: 2, text: 'Contact', isNative: true },
+];
+
+const inventoryTarget = {
+  value: 'd42_inventory',
+  text: 'Inventory',
+  isNative: true,
+  has_sub_categories: true,
+  subCategories: [
+    { value: 10, text: 'Assets', isNative: true },
+    { value: 12, text: 'Devices', isNative: true },
+  ],
+};
+
+const setProps = async (page: E2EPage, props) => {
+  await page.$eval(
+    'fw-fb-field-lookup',
+    (elm: any, props) => Object.assign(elm, props) && undefined,
+    props
+  );
+  await page.waitForChanges();
+};
+
+const setupLookup = async (props) => {
+  const page = await newE2EPage();
+  await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
+  await setProps(page, props);
+  return page;
+};
+
+const findInLookup = (page: E2EPage, selector: string) =>
+  page.find(`fw-fb-field-lookup >>> ${selector}`);
+
+const selectValue = async (page: E2EPage, selector: string, value) => {
+  const select = await findInLookup(page, selector);
+  await select.triggerEvent('fwChange', { detail: { value } });
+  await page.waitForChanges();
+};
 
 describe('fw-fb-field-lookup', () => {
-  const targetObjects = [
-    { value: 1, text: 'Ticket', isNative: true },
-    { value: 2, text: 'Contact', isNative: true },
-  ];
-
   it('renders the target select with the static options and no search behavior when targetSelectProps is not set', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { targetObjects }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = targetObjects;
-      },
-      { targetObjects }
-    );
-    await page.waitForChanges();
+    const page = await setupLookup({
+      formValues: { isNew: true },
+      targetObjects,
+    });
 
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
+    const targetSelect = await findInLookup(page, TARGET_SELECT);
     expect(targetSelect).toBeTruthy();
 
-    const search = await targetSelect.getProperty('search');
-    const debounceTimer = await targetSelect.getProperty('debounceTimer');
     // unset targetSelectProps (defaults to {}) means neither prop is forwarded - fw-select falls back to its
     // own default local-filter search and default debounceTimer, i.e. today's behavior, unchanged.
-    expect(search).toBeFalsy();
-    expect(debounceTimer).toBe(300);
+    expect(await targetSelect.getProperty('search')).toBeFalsy();
+    expect(await targetSelect.getProperty('debounceTimer')).toBe(300);
   });
 
   it('threads a custom search function + debounceTimer from targetSelectProps onto the target select', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { targetObjects }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = targetObjects;
-        elm.targetSelectProps = {
-          debounceTimer: 0,
-          search: () =>
-            Promise.resolve([{ value: 99, text: 'Searched Custom Object' }]),
-        };
-      },
-      { targetObjects }
-    );
+    const page = await setupLookup({
+      formValues: { isNew: true },
+      targetObjects,
+    });
+    // functions can't be serialized into the page, so the search prop is created inside it
+    await page.$eval('fw-fb-field-lookup', (elm: any) => {
+      elm.targetSelectProps = {
+        debounceTimer: 0,
+        search: () =>
+          Promise.resolve([{ value: 99, text: 'Searched Custom Object' }]),
+      };
+    });
     await page.waitForChanges();
 
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
+    const targetSelect = await findInLookup(page, TARGET_SELECT);
     expect(await targetSelect.getProperty('debounceTimer')).toBe(0);
 
-    const searchResults = await page.$eval('fw-fb-field-lookup', (elm: any) => {
-      const select = elm.shadowRoot.querySelector(
-        '.fb-field-lookup-target-select'
-      );
-      if (typeof select.search !== 'function') {
-        return null;
-      }
-      return select.search('a');
-    });
+    const searchResults = await page.$eval(
+      'fw-fb-field-lookup',
+      (elm: any, selector) =>
+        elm.shadowRoot.querySelector(selector).search?.('a') ?? null,
+      TARGET_SELECT
+    );
     expect(searchResults).toEqual([
       { value: 99, text: 'Searched Custom Object' },
     ]);
   });
 
-  it('shows sub-category select when the chosen target has inventory categories', async () => {
-    const inventoryTargets = [
-      {
-        value: 'd42_inventory',
-        text: 'Inventory',
-        isNative: true,
-        has_sub_categories: true,
-        subCategories: [
-          { value: 10, text: 'Assets', isNative: true },
-          { value: 12, text: 'Devices', isNative: true },
-        ],
-      },
-    ];
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { inventoryTargets }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = inventoryTargets;
-      },
-      { inventoryTargets }
-    );
-    await page.waitForChanges();
-
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
-    await targetSelect.triggerEvent('fwChange', {
-      detail: { value: 'd42_inventory' },
+  it('shows the relationship description only while the selected target is a known one', async () => {
+    const page = await setupLookup({
+      formValues: { isNew: true },
+      targetObjects,
     });
-    await page.waitForChanges();
 
-    const subCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    expect(subCategorySelect).toBeTruthy();
-    expect(await subCategorySelect.getProperty('options')).toEqual(
-      inventoryTargets[0].subCategories
-    );
+    await selectValue(page, TARGET_SELECT, 1);
+    expect(await findInLookup(page, DESCRIPTION)).toBeTruthy();
+
+    await selectValue(page, TARGET_SELECT, 99);
+    expect(await findInLookup(page, DESCRIPTION)).toBeFalsy();
   });
 
-  it('does not show sub-category select for a standard numeric target', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { targetObjects }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = targetObjects;
-      },
-      { targetObjects }
-    );
-    await page.waitForChanges();
+  describe('sub-category select', () => {
+    const setupInventoryLookup = (props = {}) =>
+      setupLookup({
+        formValues: { isNew: true },
+        targetObjects: [inventoryTarget, ...targetObjects],
+        ...props,
+      });
 
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
-    await targetSelect.triggerEvent('fwChange', { detail: { value: 1 } });
-    await page.waitForChanges();
+    it('is shown when the chosen target has inventory categories', async () => {
+      const page = await setupInventoryLookup();
+      await selectValue(page, TARGET_SELECT, inventoryTarget.value);
 
-    const subCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    expect(subCategorySelect).toBeFalsy();
-  });
-
-  it('emits fwChange with subCategory when a sub-category is selected', async () => {
-    const inventoryTargets = [
-      {
-        value: 'd42_inventory',
-        text: 'Inventory',
-        isNative: true,
-        has_sub_categories: true,
-        subCategories: [{ value: 10, text: 'Assets', isNative: true }],
-      },
-    ];
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    const fwChange = await page.spyOnEvent('fwChange');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { inventoryTargets }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = inventoryTargets;
-      },
-      { inventoryTargets }
-    );
-    await page.waitForChanges();
-
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
-    await targetSelect.triggerEvent('fwChange', {
-      detail: { value: 'd42_inventory' },
+      const subCategorySelect = await findInLookup(page, SUB_CATEGORY_SELECT);
+      expect(subCategorySelect).toBeTruthy();
+      expect(await subCategorySelect.getProperty('options')).toEqual(
+        inventoryTarget.subCategories
+      );
     });
-    await page.waitForChanges();
 
-    const subCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    await subCategorySelect.triggerEvent('fwChange', { detail: { value: 10 } });
-    await page.waitForChanges();
+    it('has the same width as the other association fields', async () => {
+      const page = await setupInventoryLookup();
+      await selectValue(page, TARGET_SELECT, inventoryTarget.value);
 
-    expect(fwChange).toHaveReceivedEvent();
-    const lastChange = fwChange.events[fwChange.events.length - 1].detail.value;
-    expect(lastChange.target).toBe('d42_inventory');
-    expect(lastChange.subCategory).toBe(10);
-    expect(lastChange.relationship).toBe('many_to_one');
-  });
-
-  it('marks sub-category select as error when showErrors is true and value is empty', async () => {
-    const inventoryTargets = [
-      {
-        value: 'd42_inventory',
-        text: 'Inventory',
-        isNative: true,
-        has_sub_categories: true,
-        subCategories: [{ value: 10, text: 'Assets', isNative: true }],
-      },
-    ];
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { inventoryTargets }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = inventoryTargets;
-        elm.showErrors = true;
-      },
-      { inventoryTargets }
-    );
-    await page.waitForChanges();
-
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
-    await targetSelect.triggerEvent('fwChange', {
-      detail: { value: 'd42_inventory' },
+      const widths = await page.$eval(
+        'fw-fb-field-lookup',
+        (elm: any, selectors) =>
+          (selectors as string[]).map((selector) =>
+            Math.round(
+              elm.shadowRoot.querySelector(selector).getBoundingClientRect()
+                .width
+            )
+          ),
+        [
+          '.fb-field-lookup-input',
+          '.fb-field-lookup-relationship-select',
+          TARGET_SELECT,
+          SUB_CATEGORY_SELECT,
+        ]
+      );
+      expect(widths[0]).toBeGreaterThan(0);
+      expect(new Set(widths).size).toBe(1);
     });
-    await page.waitForChanges();
 
-    const subCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    expect(await subCategorySelect.getProperty('state')).toBe('error');
-  });
+    it('is not shown for a standard numeric target', async () => {
+      const page = await setupInventoryLookup();
+      await selectValue(page, TARGET_SELECT, 1);
 
-  it('clears sub-category when the inventory grouping target changes', async () => {
-    const inventoryTargets = [
-      {
-        value: 'd42_inventory',
-        text: 'Inventory',
-        isNative: true,
-        has_sub_categories: true,
-        subCategories: [{ value: 10, text: 'Assets', isNative: true }],
-      },
-      { value: 2, text: 'Contact', isNative: true },
-    ];
-    const page = await newE2EPage();
-    await page.setContent('<fw-fb-field-lookup></fw-fb-field-lookup>');
-    await page.$eval(
-      'fw-fb-field-lookup',
-      (elm: any, { inventoryTargets }) => {
-        elm.formValues = { isNew: true };
-        elm.targetObjects = inventoryTargets;
-      },
-      { inventoryTargets }
-    );
-    await page.waitForChanges();
-
-    const targetSelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-target-select'
-    );
-    await targetSelect.triggerEvent('fwChange', {
-      detail: { value: 'd42_inventory' },
+      expect(await findInLookup(page, SUB_CATEGORY_SELECT)).toBeFalsy();
     });
-    await page.waitForChanges();
 
-    const subCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    await subCategorySelect.triggerEvent('fwChange', { detail: { value: 10 } });
-    await page.waitForChanges();
+    it('emits fwChange with subCategory when a sub-category is selected', async () => {
+      const page = await setupInventoryLookup();
+      const fwChange = await page.spyOnEvent('fwChange');
+      await selectValue(page, TARGET_SELECT, inventoryTarget.value);
+      await selectValue(page, SUB_CATEGORY_SELECT, 10);
 
-    await targetSelect.triggerEvent('fwChange', { detail: { value: 2 } });
-    await page.waitForChanges();
+      expect(fwChange).toHaveReceivedEvent();
+      expect(fwChange.lastEvent.detail.value).toEqual({
+        relationship: 'many_to_one',
+        target: 'd42_inventory',
+        subCategory: 10,
+      });
+    });
 
-    const clearedSubCategorySelect = await page.find(
-      'fw-fb-field-lookup >>> .fb-field-lookup-sub-category-select'
-    );
-    expect(clearedSubCategorySelect).toBeFalsy();
+    it('is marked as error when showErrors is true and value is empty', async () => {
+      const page = await setupInventoryLookup({ showErrors: true });
+      await selectValue(page, TARGET_SELECT, inventoryTarget.value);
 
-    const lookupComponent = await page.find('fw-fb-field-lookup');
-    expect(await lookupComponent.getProperty('dataResponse')).toEqual(
-      expect.objectContaining({
-        target: 2,
-        subCategory: '',
-      })
-    );
+      const subCategorySelect = await findInLookup(page, SUB_CATEGORY_SELECT);
+      expect(await subCategorySelect.getProperty('state')).toBe('error');
+    });
+
+    it('shows the saved target and sub-category for an existing field, even when targets load late', async () => {
+      const page = await setupLookup({
+        formValues: { id: 1, related_entity_id: 10, field_options: {} },
+      });
+      await setProps(page, { targetObjects: [inventoryTarget] });
+
+      const targetSelect = await findInLookup(page, TARGET_SELECT);
+      const subCategorySelect = await findInLookup(page, SUB_CATEGORY_SELECT);
+      expect(await targetSelect.getProperty('value')).toBe('d42_inventory');
+      expect(await subCategorySelect.getProperty('value')).toBe(10);
+    });
+
+    it('is cleared when the inventory grouping target changes', async () => {
+      const page = await setupInventoryLookup();
+      await selectValue(page, TARGET_SELECT, inventoryTarget.value);
+      await selectValue(page, SUB_CATEGORY_SELECT, 10);
+      await selectValue(page, TARGET_SELECT, 2);
+
+      expect(await findInLookup(page, SUB_CATEGORY_SELECT)).toBeFalsy();
+
+      const lookup = await page.find('fw-fb-field-lookup');
+      expect(await lookup.getProperty('dataResponse')).toEqual(
+        expect.objectContaining({ target: 2, subCategory: '' })
+      );
+    });
   });
 });
