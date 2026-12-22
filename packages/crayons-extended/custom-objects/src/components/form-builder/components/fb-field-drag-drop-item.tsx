@@ -53,7 +53,7 @@ export class FormBuilderFieldDragDropItem {
   /**
    * object to store the lookup target entities
    */
-  @Prop({ mutable: true }) lookupTargetObjects = null;
+  @Prop({ mutable: true }) lookupTargetObjects = false;
   /**
    * Data sources and field options for choice-source dropdown fields
    */

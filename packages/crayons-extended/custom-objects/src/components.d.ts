@@ -74,7 +74,7 @@ export namespace Components {
         /**
           * object to store the lookup target entities
          */
-        "lookupTargetObjects": any;
+        "lookupTargetObjects": boolean;
         /**
           * Name of the component, saved as part of the form data.
          */
@@ -478,7 +478,7 @@ export namespace Components {
         /**
           * object to store the lookup target entities
          */
-        "lookupTargetObjects": any;
+        "lookupTargetObjects": boolean;
         /**
           * Name of the component, saved as part of the form data.
          */
@@ -1244,7 +1244,7 @@ declare namespace LocalJSX {
         /**
           * object to store the lookup target entities
          */
-        "lookupTargetObjects"?: any;
+        "lookupTargetObjects"?: boolean;
         /**
           * Name of the component, saved as part of the form data.
          */
@@ -1695,7 +1695,7 @@ declare namespace LocalJSX {
         /**
           * object to store the lookup target entities
          */
-        "lookupTargetObjects"?: any;
+        "lookupTargetObjects"?: boolean;
         /**
           * Name of the component, saved as part of the form data.
          */
