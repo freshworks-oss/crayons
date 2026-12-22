@@ -29,6 +29,55 @@ export function hasCustomProperty(objSource, strProperty): boolean {
   return false;
 }
 
+/**
+ * Validates lookup/relationship field values from fw-fb-field-lookup dataResponse.
+ */
+export function isValidLookupFieldValues(
+  lookupTargetObjects: Array<{
+    value?: unknown;
+    has_sub_categories?: boolean;
+  }> | null,
+  objLookupValues: Record<string, unknown> | null
+): boolean {
+  if (
+    !objLookupValues ||
+    !hasCustomProperty(objLookupValues, 'relationship') ||
+    !hasCustomProperty(objLookupValues, 'target') ||
+    objLookupValues.relationship === ''
+  ) {
+    return false;
+  }
+
+  const target = objLookupValues.target;
+  if (target === '' || target === null || target === undefined) {
+    return false;
+  }
+
+  const selectedTarget = (lookupTargetObjects ?? []).find(
+    (option) => String(option.value) === String(target)
+  );
+
+  if (selectedTarget?.has_sub_categories) {
+    const subCategory = objLookupValues.subCategory;
+    const isValidSubCategory =
+      subCategory !== '' &&
+      subCategory !== null &&
+      subCategory !== undefined &&
+      Number(subCategory) > 0;
+    return isValidSubCategory;
+  }
+
+  const numericTarget = Number(target);
+  if (!Number.isNaN(numericTarget) && numericTarget > 0) {
+    return true;
+  }
+  if (typeof target === 'string' && target !== '') {
+    return true;
+  }
+
+  return false;
+}
+
 // function to check if the passed custom object is new
 export function isNewEntity(objEntity): boolean {
   if (
@@ -164,7 +213,10 @@ export function buildAllowedFieldTypesConfig(
 } {
   const hostFieldLimits: Record<string, number> = {};
 
-  if (Array.isArray(supportedFieldTypesProp) && supportedFieldTypesProp.length) {
+  if (
+    Array.isArray(supportedFieldTypesProp) &&
+    supportedFieldTypesProp.length
+  ) {
     const allowedFieldTypes = supportedFieldTypesProp.map(({ type, limit }) => {
       if (typeof limit === 'number') {
         hostFieldLimits[type] = limit;
